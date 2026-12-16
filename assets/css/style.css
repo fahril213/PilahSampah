@@ -1,0 +1,25 @@
+body {
+    font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+}
+
+.hero-title {
+    letter-spacing: -0.5px;
+}
+
+.hasil-card {
+    border-left: 5px solid #198754;
+    border-radius: 0.75rem;
+}
+
+.hasil-card .kategori-badge {
+    font-size: 0.85rem;
+    padding: 0.45em 0.75em;
+}
+
+.hasil-label {
+    color: #6c757d;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
