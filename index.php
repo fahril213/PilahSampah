@@ -1,52 +1,78 @@
 <?php
 require __DIR__ . '/config/koneksi.php';
+require __DIR__ . '/includes/fungsi.php';
 
-function e(?string $teks): string
-{
-    return htmlspecialchars((string) $teks, ENT_QUOTES, 'UTF-8');
+$kataKunci       = '';
+$kategoriDipilih = '';
+$daftarKategori  = [];
+$hasil           = [];
+$sudahMencari    = false;
+$adaInput        = false;
+$pesanError      = '';
+$pesanValidasi   = '';
+
+try {
+    $daftarKategori = daftarKategori($pdo);
+} catch (PDOException $e) {
+    $pesanError = 'Terjadi kesalahan saat memuat data kategori. Silakan coba lagi.';
 }
 
-function kelasBadge(string $kategori): string
-{
-    $peta = [
-        'Mudah terurai'          => 'success',
-        'Dapat digunakan kembali' => 'primary',
-        'Dapat didaur ulang'     => 'info',
-        'Mengandung B3'          => 'danger',
-        'Sampah lainnya'         => 'secondary',
-    ];
+if (isset($_GET['q']) || isset($_GET['kategori'])) {
+    $adaInput = true;
 
-    return $peta[$kategori] ?? 'secondary';
-}
+    $kataKunci     = isset($_GET['q']) ? trim((string) $_GET['q']) : '';
+    $kategoriInput = isset($_GET['kategori']) ? trim((string) $_GET['kategori']) : '';
 
-$kataKunci   = '';
-$hasil       = [];
-$sudahMencari = false;
-$pesanError  = '';
+    if ($kategoriInput !== '' && in_array($kategoriInput, $daftarKategori, true)) {
+        $kategoriDipilih = $kategoriInput;
+    }
 
-if (isset($_GET['q'])) {
-    $kataKunci = trim((string) $_GET['q']);
-
-    if ($kataKunci !== '') {
+    // Validasi panjang kata kunci di PHP (49 dan 50 karakter diterima, 51 ditolak)
+    if (mb_strlen($kataKunci, 'UTF-8') > BATAS_PANJANG_PENCARIAN) {
+        $pesanValidasi = 'Kata kunci terlalu panjang. Maksimal ' . BATAS_PANJANG_PENCARIAN . ' karakter.';
+    } elseif ($kataKunci !== '' || $kategoriDipilih !== '') {
         $sudahMencari = true;
-        $pola = '%' . $kataKunci . '%';
+
+        $sql      = 'SELECT id, nama, kategori, kata_kunci, deskripsi, rekomendasi FROM sampah';
+        $kondisi  = [];
+        $params   = [];
+
+        if ($kataKunci !== '') {
+            $kondisi[]            = '(nama LIKE :pola_nama OR kata_kunci LIKE :pola_kata_kunci)';
+            $pola                 = '%' . $kataKunci . '%';
+            $params['pola_nama']       = $pola;
+            $params['pola_kata_kunci'] = $pola;
+        }
+
+        if ($kategoriDipilih !== '') {
+            $kondisi[]            = 'kategori = :kategori';
+            $params['kategori']   = $kategoriDipilih;
+        }
+
+        if ($kondisi !== []) {
+            $sql .= ' WHERE ' . implode(' AND ', $kondisi);
+        }
+        $sql .= ' ORDER BY nama ASC';
 
         try {
-            $sql = 'SELECT id, nama, kategori, kata_kunci, deskripsi, rekomendasi
-                    FROM sampah
-                    WHERE nama LIKE :pola_nama OR kata_kunci LIKE :pola_kata_kunci
-                    ORDER BY nama ASC';
             $stmt = $pdo->prepare($sql);
-            $stmt->execute([
-                'pola_nama'            => $pola,
-                'pola_kata_kunci'      => $pola,
-            ]);
+            $stmt->execute($params);
             $hasil = $stmt->fetchAll();
         } catch (PDOException $e) {
             $pesanError = 'Terjadi kesalahan saat mencari data. Silakan coba lagi.';
         }
     }
 }
+
+// Keterangan pencarian untuk ditampilkan
+$keterangan = [];
+if ($kataKunci !== '') {
+    $keterangan[] = 'kata kunci &ldquo;' . e($kataKunci) . '&rdquo;';
+}
+if ($kategoriDipilih !== '') {
+    $keterangan[] = 'kategori &ldquo;' . e($kategoriDipilih) . '&rdquo;';
+}
+$teksKeterangan = implode(' dan ', $keterangan);
 
 $judulHalaman = 'Cari Jenis Sampah';
 require __DIR__ . '/includes/header.php';
@@ -57,15 +83,15 @@ require __DIR__ . '/includes/header.php';
         <div class="text-center mb-4">
             <h1 class="h3 fw-bold hero-title text-success">PilahSampah</h1>
             <p class="text-muted mb-0">
-                Ketik nama sampah, lalu sistem akan menampilkan kategori, deskripsi,
-                dan rekomendasi penanganannya.
+                Ketik nama sampah atau pilih kategori, lalu sistem akan menampilkan kategori,
+                deskripsi, dan rekomendasi penanganannya.
             </p>
         </div>
 
         <div class="card shadow-sm mb-4">
             <div class="card-body">
                 <form method="get" action="index.php" class="row g-2">
-                    <div class="col">
+                    <div class="col-12 col-md">
                         <label for="q" class="visually-hidden">Nama sampah</label>
                         <input
                             type="text"
@@ -75,16 +101,28 @@ require __DIR__ . '/includes/header.php';
                             value="<?= e($kataKunci) ?>"
                             placeholder="Contoh: botol air mineral, kardus, baterai"
                             autocomplete="off"
-                            required
                         >
                     </div>
-                    <div class="col-auto">
-                        <button type="submit" class="btn btn-success btn-lg">Cari</button>
+                    <div class="col-12 col-md-auto">
+                        <label for="kategori" class="visually-hidden">Kategori sampah</label>
+                        <select class="form-select form-select-lg" id="kategori" name="kategori">
+                            <option value="">Semua kategori</option>
+                            <?php foreach ($daftarKategori as $kategori): ?>
+                                <option value="<?= e($kategori) ?>" <?= $kategori === $kategoriDipilih ? 'selected' : '' ?>>
+                                    <?= e($kategori) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-auto">
+                        <button type="submit" class="btn btn-success btn-lg w-100">Cari</button>
                     </div>
                 </form>
                 <div class="form-text mt-2">
                     Pencarian mencocokkan nama sampah dan kata kunci alternatif, seperti
-                    &ldquo;botol air mineral&rdquo; untuk botol plastik.
+                    &ldquo;botol air mineral&rdquo; untuk botol plastik. Kata kunci maksimal
+                    <?= BATAS_PANJANG_PENCARIAN ?> karakter. Pencarian dan filter kategori dapat
+                    digunakan bersama.
                 </div>
             </div>
         </div>
@@ -95,42 +133,33 @@ require __DIR__ . '/includes/header.php';
             </div>
         <?php endif; ?>
 
+        <?php if ($pesanValidasi !== '' && $pesanError === ''): ?>
+            <div class="alert alert-danger" role="alert">
+                <strong>Kata kunci tidak valid.</strong>
+                <?= e($pesanValidasi) ?>
+            </div>
+        <?php endif; ?>
+
         <?php if ($sudahMencari && $pesanError === ''): ?>
             <?php if (count($hasil) > 0): ?>
                 <p class="text-muted">
-                    Ditemukan <strong><?= count($hasil) ?></strong> hasil untuk
-                    &ldquo;<?= e($kataKunci) ?>&rdquo;.
+                    Ditemukan <strong><?= count($hasil) ?></strong> hasil untuk <?= $teksKeterangan ?>.
                 </p>
 
                 <?php foreach ($hasil as $item): ?>
-                    <div class="card hasil-card shadow-sm mb-3">
-                        <div class="card-body">
-                            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
-                                <h2 class="h5 card-title mb-0"><?= e($item['nama']) ?></h2>
-                                <span class="badge rounded-pill kategori-badge text-bg-<?= e(kelasBadge($item['kategori'])) ?>">
-                                    <?= e($item['kategori']) ?>
-                                </span>
-                            </div>
-
-                            <p class="hasil-label mb-1">Deskripsi</p>
-                            <p class="mb-3"><?= nl2br(e($item['deskripsi'])) ?></p>
-
-                            <p class="hasil-label mb-1">Rekomendasi penanganan</p>
-                            <p class="mb-0"><?= nl2br(e($item['rekomendasi'])) ?></p>
-                        </div>
-                    </div>
+                    <?php kartuSampah($item); ?>
                 <?php endforeach; ?>
             <?php else: ?>
                 <div class="alert alert-warning" role="alert">
                     <strong>Sampah tidak ditemukan.</strong>
-                    Tidak ada data yang cocok dengan &ldquo;<?= e($kataKunci) ?>&rdquo;.
-                    Coba gunakan nama lain atau kata yang lebih umum, misalnya
-                    &ldquo;plastik&rdquo;, &ldquo;kertas&rdquo;, atau &ldquo;baterai&rdquo;.
+                    Tidak ada data yang cocok dengan <?= $teksKeterangan ?>.
+                    Coba gunakan nama lain, kata yang lebih umum, atau pilih kategori lain.
                 </div>
             <?php endif; ?>
-        <?php elseif (!$sudahMencari && $pesanError === ''): ?>
+        <?php elseif (!$sudahMencari && $pesanValidasi === '' && $pesanError === ''): ?>
             <div class="alert alert-info" role="alert">
-                Masukkan nama sampah pada kolom pencarian di atas untuk mulai mencari.
+                Masukkan nama sampah pada kolom pencarian atau pilih kategori di atas untuk mulai mencari.
+                Ingin melihat semua data? Buka <a href="katalog.php" class="alert-link">Katalog Jenis Sampah</a>.
             </div>
         <?php endif; ?>
     </div>
