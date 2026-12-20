@@ -1,9 +1,9 @@
 <?php
-// Konfigurasi koneksi database MySQL (bawaan XAMPP)
-$host = 'localhost';
-$dbname = 'pilahsampah';
-$username = 'root';
-$password = '';
+// Konfigurasi koneksi database untuk hosting InfinityFree
+$host = 'sql305.infinityfree.com';
+$dbname = 'if0_43736048_pilahsampah'; // Pastikan sama persis dengan nama di dashboard InfinityFree
+$username = 'if0_43736048';
+$password = 'Pilahsampah2026';
 
 try {
     $pdo = new PDO(
@@ -18,5 +18,5 @@ try {
     );
 } catch (PDOException $e) {
     http_response_code(500);
-    die('Koneksi ke database gagal. Pastikan MySQL di XAMPP sudah berjalan dan database "pilahsampah" sudah diimpor.');
+    die('Koneksi ke database gagal. Periksa konfigurasi database hosting.');
 }
