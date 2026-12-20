@@ -1,11 +1,7 @@
 -- Database: pilahsampah
 -- Import file ini melalui phpMyAdmin atau: mysql -u root < database/pilahsampah.sql
 
-CREATE DATABASE IF NOT EXISTS pilahsampah
-    CHARACTER SET utf8mb4
-    COLLATE utf8mb4_unicode_ci;
 
-USE pilahsampah;
 
 DROP TABLE IF EXISTS sampah;
 
